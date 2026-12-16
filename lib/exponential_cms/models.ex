@@ -1363,16 +1363,7 @@ defmodule ExponentialCMS.Models.ProblemCode do
     "internal" => :internal
   }
 
-  @type t ::
-          :bad_request
-          | :unauthorized
-          | :forbidden
-          | :not_found
-          | :not_acceptable
-          | :rate_limited
-          | :disabled
-          | :internal
-          | String.t()
+  @type t :: :bad_request | :unauthorized | :forbidden | :not_found | :not_acceptable | :rate_limited | :disabled | :internal | String.t()
 
   @doc "The values the client knows, as atoms."
   @spec values() :: [atom()]
@@ -1794,17 +1785,7 @@ defmodule ExponentialCMS.Models.Sort do
     "NODE_ID" => :node_id
   }
 
-  @type t ::
-          :path
-          | :published
-          | :modified
-          | :section
-          | :depth
-          | :class_identifier
-          | :class_name
-          | :priority
-          | :name
-          | :node_id
+  @type t :: :path | :published | :modified | :section | :depth | :class_identifier | :class_name | :priority | :name | :node_id
 
   @doc "The values the client knows, as atoms."
   @spec values() :: [atom()]

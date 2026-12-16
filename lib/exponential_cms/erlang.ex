@@ -18,19 +18,28 @@ defmodule ExponentialCMS.Erlang do
       {:error, plain(%Error{reason: :invalid_argument, detail: Exception.message(error)})}
   end
 
-  @spec call(fun(), list(), map() | list(), :value | :with_meta) ::
-          {:ok, term()} | {:ok, term(), map()} | {:error, map()}
-  def call(fun, [client | args], opts, shape) do
-    opts = opts |> keyword() |> Enum.map(fn {key, value} -> {key, text(value)} end)
-
-    case apply(fun, [client | Enum.map(args, &text/1)] ++ [opts]) do
-      {:ok, %Response{value: value}} when shape == :value -> {:ok, plain(value)}
-      {:ok, %Response{value: value, meta: meta}} -> {:ok, plain(value), plain(meta)}
-      {:error, %Error{} = error} -> {:error, plain(error)}
+  @spec call_value(fun(), list(), map() | list()) :: {:ok, term()} | {:error, map()}
+  def call_value(fun, args, opts) do
+    case call(fun, args, opts) do
+      {:ok, %Response{value: value}} -> {:ok, plain(value)}
+      {:error, error} -> {:error, plain(error)}
     end
+  end
+
+  @spec call_with_meta(fun(), list(), map() | list()) :: {:ok, term(), map()} | {:error, map()}
+  def call_with_meta(fun, args, opts) do
+    case call(fun, args, opts) do
+      {:ok, %Response{value: value, meta: meta}} -> {:ok, plain(value), plain(meta)}
+      {:error, error} -> {:error, plain(error)}
+    end
+  end
+
+  defp call(fun, [client | args], opts) do
+    opts = opts |> keyword() |> Enum.map(fn {key, value} -> {key, text(value)} end)
+    apply(fun, [client | Enum.map(args, &text/1)] ++ [opts])
   rescue
     error in ArgumentError ->
-      {:error, plain(%Error{reason: :invalid_argument, detail: Exception.message(error)})}
+      {:error, %Error{reason: :invalid_argument, detail: Exception.message(error)}}
   end
 
   defp keyword(opts) when is_map(opts), do: Map.to_list(opts)

@@ -569,8 +569,8 @@ An error is `{error, Map}`: the fields of `ExponentialCMS.Error` (`reason`, `sta
         params = "".join(f", {snake(p['wire'])}" for p in required)
         args = "[client" + params + "]"
         term = "".join(", term()" for _ in required)
-        for suffix, shape, kind in (("", "{:ok, map()} | {:error, map()}", ":value"),
-                                    ("_with_meta", "{:ok, map(), map()} | {:error, map()}", ":with_meta")):
+        for suffix, shape, kind in (("", "{:ok, term()} | {:error, map()}", "call_value"),
+                                    ("_with_meta", "{:ok, term(), map()} | {:error, map()}", "call_with_meta")):
             name = fn + suffix
             out.append("")
             if suffix:
@@ -583,7 +583,7 @@ An error is `{error, Map}`: the fields of `ExponentialCMS.Error` (`reason`, `sta
             out.append(f'  @doc "`{name}/{n + 1}` with options (a map or a proplist)."')
             out.append(f"  @spec {name}(ExponentialCMS.Client.t(){term}, map() | list()) :: {shape}")
             out.append(f"  def {name}(client{params}, opts) do")
-            out.append(f"    Erlang.call(&API.{fn}_with_meta/{n + 2}, {args}, opts, {kind})")
+            out.append(f"    Erlang.{kind}(&API.{fn}_with_meta/{n + 2}, {args}, opts)")
             out.append("  end")
     out.append("end")
     return "\n".join(out).rstrip() + "\n"

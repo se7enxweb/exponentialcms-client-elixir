@@ -94,8 +94,7 @@ defmodule ExponentialCMS.API do
 
     * `identifier` (`identifier`, path) - The class identifier.
   """
-  @spec get_class(Client.t(), String.t(), keyword()) ::
-          {:ok, ContentClass.t()} | {:error, Error.t()}
+  @spec get_class(Client.t(), String.t(), keyword()) :: {:ok, ContentClass.t()} | {:error, Error.t()}
   def get_class(%Client{} = client, identifier, opts \\ []) do
     with {:ok, response} <- get_class_with_meta(client, identifier, opts) do
       {:ok, response.value}
@@ -103,8 +102,7 @@ defmodule ExponentialCMS.API do
   end
 
   @doc "Like `get_class/3`, with the headers of the answer."
-  @spec get_class_with_meta(Client.t(), String.t(), keyword()) ::
-          {:ok, Response.t()} | {:error, Error.t()}
+  @spec get_class_with_meta(Client.t(), String.t(), keyword()) :: {:ok, Response.t()} | {:error, Error.t()}
   def get_class_with_meta(%Client{} = client, identifier, opts \\ []) do
     Request.run(client, @get_class, [identifier], opts)
   end
@@ -113,11 +111,7 @@ defmodule ExponentialCMS.API do
     id: "getContentByRemoteId",
     path: ["content", "remote", 0],
     args: [{"remoteId", :path, :string}],
-    options: [
-      lang: {"lang", :query, :string},
-      image_aliases: {"imageAliases", :query, :string},
-      if_none_match: {"If-None-Match", :header, :string}
-    ],
+    options: [lang: {"lang", :query, :string}, image_aliases: {"imageAliases", :query, :string}, if_none_match: {"If-None-Match", :header, :string}],
     result: {:struct, Content},
     accepts_language: true,
     accepts_image_aliases: true
@@ -142,8 +136,7 @@ defmodule ExponentialCMS.API do
 
   With `:if_none_match` an answer that did not change is `{:error, %ExponentialCMS.Error{reason: :not_modified}}`.
   """
-  @spec get_content_by_remote_id(Client.t(), String.t(), keyword()) ::
-          {:ok, Content.t()} | {:error, Error.t()}
+  @spec get_content_by_remote_id(Client.t(), String.t(), keyword()) :: {:ok, Content.t()} | {:error, Error.t()}
   def get_content_by_remote_id(%Client{} = client, remote_id, opts \\ []) do
     with {:ok, response} <- get_content_by_remote_id_with_meta(client, remote_id, opts) do
       {:ok, response.value}
@@ -151,8 +144,7 @@ defmodule ExponentialCMS.API do
   end
 
   @doc "Like `get_content_by_remote_id/3`, with the headers of the answer."
-  @spec get_content_by_remote_id_with_meta(Client.t(), String.t(), keyword()) ::
-          {:ok, Response.t()} | {:error, Error.t()}
+  @spec get_content_by_remote_id_with_meta(Client.t(), String.t(), keyword()) :: {:ok, Response.t()} | {:error, Error.t()}
   def get_content_by_remote_id_with_meta(%Client{} = client, remote_id, opts \\ []) do
     Request.run(client, @get_content_by_remote_id, [remote_id], opts)
   end
@@ -161,11 +153,7 @@ defmodule ExponentialCMS.API do
     id: "getContent",
     path: ["content", 0],
     args: [{"contentId", :path, :integer}],
-    options: [
-      lang: {"lang", :query, :string},
-      image_aliases: {"imageAliases", :query, :string},
-      if_none_match: {"If-None-Match", :header, :string}
-    ],
+    options: [lang: {"lang", :query, :string}, image_aliases: {"imageAliases", :query, :string}, if_none_match: {"If-None-Match", :header, :string}],
     result: {:struct, Content},
     accepts_language: true,
     accepts_image_aliases: true
@@ -198,8 +186,7 @@ defmodule ExponentialCMS.API do
   end
 
   @doc "Like `get_content/3`, with the headers of the answer."
-  @spec get_content_with_meta(Client.t(), integer(), keyword()) ::
-          {:ok, Response.t()} | {:error, Error.t()}
+  @spec get_content_with_meta(Client.t(), integer(), keyword()) :: {:ok, Response.t()} | {:error, Error.t()}
   def get_content_with_meta(%Client{} = client, content_id, opts \\ []) do
     Request.run(client, @get_content, [content_id], opts)
   end
@@ -208,11 +195,7 @@ defmodule ExponentialCMS.API do
     id: "getLocation",
     path: ["locations", 0],
     args: [{"locationId", :path, :integer}],
-    options: [
-      lang: {"lang", :query, :string},
-      image_aliases: {"imageAliases", :query, :string},
-      if_none_match: {"If-None-Match", :header, :string}
-    ],
+    options: [lang: {"lang", :query, :string}, image_aliases: {"imageAliases", :query, :string}, if_none_match: {"If-None-Match", :header, :string}],
     result: {:struct, Content},
     accepts_language: true,
     accepts_image_aliases: true
@@ -245,8 +228,7 @@ defmodule ExponentialCMS.API do
   end
 
   @doc "Like `get_location/3`, with the headers of the answer."
-  @spec get_location_with_meta(Client.t(), integer(), keyword()) ::
-          {:ok, Response.t()} | {:error, Error.t()}
+  @spec get_location_with_meta(Client.t(), integer(), keyword()) :: {:ok, Response.t()} | {:error, Error.t()}
   def get_location_with_meta(%Client{} = client, location_id, opts \\ []) do
     Request.run(client, @get_location, [location_id], opts)
   end
@@ -255,17 +237,7 @@ defmodule ExponentialCMS.API do
     id: "listChildren",
     path: ["locations", 0, "children"],
     args: [{"locationId", :path, :integer}],
-    options: [
-      lang: {"lang", :query, :string},
-      image_aliases: {"imageAliases", :query, :string},
-      limit: {"limit", :query, :integer},
-      offset: {"offset", :query, :integer},
-      cursor: {"cursor", :query, :string},
-      sort: {"sort", :query, {:enum, Sort}},
-      order: {"order", :query, {:enum, Order}},
-      class: {"class", :query, :string},
-      depth: {"depth", :query, :integer}
-    ],
+    options: [lang: {"lang", :query, :string}, image_aliases: {"imageAliases", :query, :string}, limit: {"limit", :query, :integer}, offset: {"offset", :query, :integer}, cursor: {"cursor", :query, :string}, sort: {"sort", :query, {:enum, Sort}}, order: {"order", :query, {:enum, Order}}, class: {"class", :query, :string}, depth: {"depth", :query, :integer}],
     result: {:struct, ContentPage},
     accepts_language: true,
     accepts_image_aliases: true
@@ -294,8 +266,7 @@ defmodule ExponentialCMS.API do
 
   The client's `:language` and `:image_aliases` apply unless the options set their own.
   """
-  @spec list_children(Client.t(), integer(), keyword()) ::
-          {:ok, ContentPage.t()} | {:error, Error.t()}
+  @spec list_children(Client.t(), integer(), keyword()) :: {:ok, ContentPage.t()} | {:error, Error.t()}
   def list_children(%Client{} = client, location_id, opts \\ []) do
     with {:ok, response} <- list_children_with_meta(client, location_id, opts) do
       {:ok, response.value}
@@ -303,8 +274,7 @@ defmodule ExponentialCMS.API do
   end
 
   @doc "Like `list_children/3`, with the headers of the answer."
-  @spec list_children_with_meta(Client.t(), integer(), keyword()) ::
-          {:ok, Response.t()} | {:error, Error.t()}
+  @spec list_children_with_meta(Client.t(), integer(), keyword()) :: {:ok, Response.t()} | {:error, Error.t()}
   def list_children_with_meta(%Client{} = client, location_id, opts \\ []) do
     Request.run(client, @list_children, [location_id], opts)
   end
@@ -332,8 +302,7 @@ defmodule ExponentialCMS.API do
   end
 
   @doc "Like `get_open_api_document/2`, with the headers of the answer."
-  @spec get_open_api_document_with_meta(Client.t(), keyword()) ::
-          {:ok, Response.t()} | {:error, Error.t()}
+  @spec get_open_api_document_with_meta(Client.t(), keyword()) :: {:ok, Response.t()} | {:error, Error.t()}
   def get_open_api_document_with_meta(%Client{} = client, opts \\ []) do
     Request.run(client, @get_open_api_document, [], opts)
   end
@@ -342,11 +311,7 @@ defmodule ExponentialCMS.API do
     id: "resolvePath",
     path: ["resolve"],
     args: [{"path", :query, :string}],
-    options: [
-      lang: {"lang", :query, :string},
-      image_aliases: {"imageAliases", :query, :string},
-      if_none_match: {"If-None-Match", :header, :string}
-    ],
+    options: [lang: {"lang", :query, :string}, image_aliases: {"imageAliases", :query, :string}, if_none_match: {"If-None-Match", :header, :string}],
     result: {:struct, Content},
     accepts_language: true,
     accepts_image_aliases: true
@@ -371,8 +336,7 @@ defmodule ExponentialCMS.API do
 
   With `:if_none_match` an answer that did not change is `{:error, %ExponentialCMS.Error{reason: :not_modified}}`.
   """
-  @spec resolve_path(Client.t(), String.t(), keyword()) ::
-          {:ok, Content.t()} | {:error, Error.t()}
+  @spec resolve_path(Client.t(), String.t(), keyword()) :: {:ok, Content.t()} | {:error, Error.t()}
   def resolve_path(%Client{} = client, path, opts \\ []) do
     with {:ok, response} <- resolve_path_with_meta(client, path, opts) do
       {:ok, response.value}
@@ -380,8 +344,7 @@ defmodule ExponentialCMS.API do
   end
 
   @doc "Like `resolve_path/3`, with the headers of the answer."
-  @spec resolve_path_with_meta(Client.t(), String.t(), keyword()) ::
-          {:ok, Response.t()} | {:error, Error.t()}
+  @spec resolve_path_with_meta(Client.t(), String.t(), keyword()) :: {:ok, Response.t()} | {:error, Error.t()}
   def resolve_path_with_meta(%Client{} = client, path, opts \\ []) do
     Request.run(client, @resolve_path, [path], opts)
   end
@@ -390,15 +353,7 @@ defmodule ExponentialCMS.API do
     id: "search",
     path: ["search"],
     args: [{"q", :query, :string}],
-    options: [
-      class: {"class", :query, :string},
-      parent_location_id: {"parentLocationId", :query, :integer},
-      lang: {"lang", :query, :string},
-      image_aliases: {"imageAliases", :query, :string},
-      limit: {"limit", :query, :integer},
-      offset: {"offset", :query, :integer},
-      cursor: {"cursor", :query, :string}
-    ],
+    options: [class: {"class", :query, :string}, parent_location_id: {"parentLocationId", :query, :integer}, lang: {"lang", :query, :string}, image_aliases: {"imageAliases", :query, :string}, limit: {"limit", :query, :integer}, offset: {"offset", :query, :integer}, cursor: {"cursor", :query, :string}],
     result: {:struct, ContentPage},
     accepts_language: true,
     accepts_image_aliases: true
@@ -433,8 +388,7 @@ defmodule ExponentialCMS.API do
   end
 
   @doc "Like `search/3`, with the headers of the answer."
-  @spec search_with_meta(Client.t(), String.t(), keyword()) ::
-          {:ok, Response.t()} | {:error, Error.t()}
+  @spec search_with_meta(Client.t(), String.t(), keyword()) :: {:ok, Response.t()} | {:error, Error.t()}
   def search_with_meta(%Client{} = client, q, opts \\ []) do
     Request.run(client, @search, [q], opts)
   end
