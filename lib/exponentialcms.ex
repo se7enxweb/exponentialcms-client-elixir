@@ -51,7 +51,8 @@ defmodule :exponentialcms do
   def list_classes_with_meta(client), do: list_classes_with_meta(client, %{})
 
   @doc "`list_classes_with_meta/1` with options (a map or a proplist)."
-  @spec list_classes_with_meta(ExponentialCMS.Client.t(), map() | list()) :: {:ok, map(), map()} | {:error, map()}
+  @spec list_classes_with_meta(ExponentialCMS.Client.t(), map() | list()) ::
+          {:ok, map(), map()} | {:error, map()}
   def list_classes_with_meta(client, opts) do
     Erlang.call(&API.list_classes_with_meta/2, [client], opts, :with_meta)
   end
@@ -61,37 +62,46 @@ defmodule :exponentialcms do
   def get_class(client, identifier), do: get_class(client, identifier, %{})
 
   @doc "`get_class/2` with options (a map or a proplist)."
-  @spec get_class(ExponentialCMS.Client.t(), term(), map() | list()) :: {:ok, map()} | {:error, map()}
+  @spec get_class(ExponentialCMS.Client.t(), term(), map() | list()) ::
+          {:ok, map()} | {:error, map()}
   def get_class(client, identifier, opts) do
     Erlang.call(&API.get_class_with_meta/3, [client, identifier], opts, :value)
   end
 
   @doc "Like `get_class/3`, as `{ok, Value, Meta}`: the value with the headers of the answer."
-  @spec get_class_with_meta(ExponentialCMS.Client.t(), term()) :: {:ok, map(), map()} | {:error, map()}
+  @spec get_class_with_meta(ExponentialCMS.Client.t(), term()) ::
+          {:ok, map(), map()} | {:error, map()}
   def get_class_with_meta(client, identifier), do: get_class_with_meta(client, identifier, %{})
 
   @doc "`get_class_with_meta/2` with options (a map or a proplist)."
-  @spec get_class_with_meta(ExponentialCMS.Client.t(), term(), map() | list()) :: {:ok, map(), map()} | {:error, map()}
+  @spec get_class_with_meta(ExponentialCMS.Client.t(), term(), map() | list()) ::
+          {:ok, map(), map()} | {:error, map()}
   def get_class_with_meta(client, identifier, opts) do
     Erlang.call(&API.get_class_with_meta/3, [client, identifier], opts, :with_meta)
   end
 
   @doc "`ExponentialCMS.API.get_content_by_remote_id/3` from Erlang: `{ok, Value}` or `{error, Map}`."
-  @spec get_content_by_remote_id(ExponentialCMS.Client.t(), term()) :: {:ok, map()} | {:error, map()}
-  def get_content_by_remote_id(client, remote_id), do: get_content_by_remote_id(client, remote_id, %{})
+  @spec get_content_by_remote_id(ExponentialCMS.Client.t(), term()) ::
+          {:ok, map()} | {:error, map()}
+  def get_content_by_remote_id(client, remote_id),
+    do: get_content_by_remote_id(client, remote_id, %{})
 
   @doc "`get_content_by_remote_id/2` with options (a map or a proplist)."
-  @spec get_content_by_remote_id(ExponentialCMS.Client.t(), term(), map() | list()) :: {:ok, map()} | {:error, map()}
+  @spec get_content_by_remote_id(ExponentialCMS.Client.t(), term(), map() | list()) ::
+          {:ok, map()} | {:error, map()}
   def get_content_by_remote_id(client, remote_id, opts) do
     Erlang.call(&API.get_content_by_remote_id_with_meta/3, [client, remote_id], opts, :value)
   end
 
   @doc "Like `get_content_by_remote_id/3`, as `{ok, Value, Meta}`: the value with the headers of the answer."
-  @spec get_content_by_remote_id_with_meta(ExponentialCMS.Client.t(), term()) :: {:ok, map(), map()} | {:error, map()}
-  def get_content_by_remote_id_with_meta(client, remote_id), do: get_content_by_remote_id_with_meta(client, remote_id, %{})
+  @spec get_content_by_remote_id_with_meta(ExponentialCMS.Client.t(), term()) ::
+          {:ok, map(), map()} | {:error, map()}
+  def get_content_by_remote_id_with_meta(client, remote_id),
+    do: get_content_by_remote_id_with_meta(client, remote_id, %{})
 
   @doc "`get_content_by_remote_id_with_meta/2` with options (a map or a proplist)."
-  @spec get_content_by_remote_id_with_meta(ExponentialCMS.Client.t(), term(), map() | list()) :: {:ok, map(), map()} | {:error, map()}
+  @spec get_content_by_remote_id_with_meta(ExponentialCMS.Client.t(), term(), map() | list()) ::
+          {:ok, map(), map()} | {:error, map()}
   def get_content_by_remote_id_with_meta(client, remote_id, opts) do
     Erlang.call(&API.get_content_by_remote_id_with_meta/3, [client, remote_id], opts, :with_meta)
   end
@@ -101,17 +111,21 @@ defmodule :exponentialcms do
   def get_content(client, content_id), do: get_content(client, content_id, %{})
 
   @doc "`get_content/2` with options (a map or a proplist)."
-  @spec get_content(ExponentialCMS.Client.t(), term(), map() | list()) :: {:ok, map()} | {:error, map()}
+  @spec get_content(ExponentialCMS.Client.t(), term(), map() | list()) ::
+          {:ok, map()} | {:error, map()}
   def get_content(client, content_id, opts) do
     Erlang.call(&API.get_content_with_meta/3, [client, content_id], opts, :value)
   end
 
   @doc "Like `get_content/3`, as `{ok, Value, Meta}`: the value with the headers of the answer."
-  @spec get_content_with_meta(ExponentialCMS.Client.t(), term()) :: {:ok, map(), map()} | {:error, map()}
-  def get_content_with_meta(client, content_id), do: get_content_with_meta(client, content_id, %{})
+  @spec get_content_with_meta(ExponentialCMS.Client.t(), term()) ::
+          {:ok, map(), map()} | {:error, map()}
+  def get_content_with_meta(client, content_id),
+    do: get_content_with_meta(client, content_id, %{})
 
   @doc "`get_content_with_meta/2` with options (a map or a proplist)."
-  @spec get_content_with_meta(ExponentialCMS.Client.t(), term(), map() | list()) :: {:ok, map(), map()} | {:error, map()}
+  @spec get_content_with_meta(ExponentialCMS.Client.t(), term(), map() | list()) ::
+          {:ok, map(), map()} | {:error, map()}
   def get_content_with_meta(client, content_id, opts) do
     Erlang.call(&API.get_content_with_meta/3, [client, content_id], opts, :with_meta)
   end
@@ -121,17 +135,21 @@ defmodule :exponentialcms do
   def get_location(client, location_id), do: get_location(client, location_id, %{})
 
   @doc "`get_location/2` with options (a map or a proplist)."
-  @spec get_location(ExponentialCMS.Client.t(), term(), map() | list()) :: {:ok, map()} | {:error, map()}
+  @spec get_location(ExponentialCMS.Client.t(), term(), map() | list()) ::
+          {:ok, map()} | {:error, map()}
   def get_location(client, location_id, opts) do
     Erlang.call(&API.get_location_with_meta/3, [client, location_id], opts, :value)
   end
 
   @doc "Like `get_location/3`, as `{ok, Value, Meta}`: the value with the headers of the answer."
-  @spec get_location_with_meta(ExponentialCMS.Client.t(), term()) :: {:ok, map(), map()} | {:error, map()}
-  def get_location_with_meta(client, location_id), do: get_location_with_meta(client, location_id, %{})
+  @spec get_location_with_meta(ExponentialCMS.Client.t(), term()) ::
+          {:ok, map(), map()} | {:error, map()}
+  def get_location_with_meta(client, location_id),
+    do: get_location_with_meta(client, location_id, %{})
 
   @doc "`get_location_with_meta/2` with options (a map or a proplist)."
-  @spec get_location_with_meta(ExponentialCMS.Client.t(), term(), map() | list()) :: {:ok, map(), map()} | {:error, map()}
+  @spec get_location_with_meta(ExponentialCMS.Client.t(), term(), map() | list()) ::
+          {:ok, map(), map()} | {:error, map()}
   def get_location_with_meta(client, location_id, opts) do
     Erlang.call(&API.get_location_with_meta/3, [client, location_id], opts, :with_meta)
   end
@@ -141,17 +159,21 @@ defmodule :exponentialcms do
   def list_children(client, location_id), do: list_children(client, location_id, %{})
 
   @doc "`list_children/2` with options (a map or a proplist)."
-  @spec list_children(ExponentialCMS.Client.t(), term(), map() | list()) :: {:ok, map()} | {:error, map()}
+  @spec list_children(ExponentialCMS.Client.t(), term(), map() | list()) ::
+          {:ok, map()} | {:error, map()}
   def list_children(client, location_id, opts) do
     Erlang.call(&API.list_children_with_meta/3, [client, location_id], opts, :value)
   end
 
   @doc "Like `list_children/3`, as `{ok, Value, Meta}`: the value with the headers of the answer."
-  @spec list_children_with_meta(ExponentialCMS.Client.t(), term()) :: {:ok, map(), map()} | {:error, map()}
-  def list_children_with_meta(client, location_id), do: list_children_with_meta(client, location_id, %{})
+  @spec list_children_with_meta(ExponentialCMS.Client.t(), term()) ::
+          {:ok, map(), map()} | {:error, map()}
+  def list_children_with_meta(client, location_id),
+    do: list_children_with_meta(client, location_id, %{})
 
   @doc "`list_children_with_meta/2` with options (a map or a proplist)."
-  @spec list_children_with_meta(ExponentialCMS.Client.t(), term(), map() | list()) :: {:ok, map(), map()} | {:error, map()}
+  @spec list_children_with_meta(ExponentialCMS.Client.t(), term(), map() | list()) ::
+          {:ok, map(), map()} | {:error, map()}
   def list_children_with_meta(client, location_id, opts) do
     Erlang.call(&API.list_children_with_meta/3, [client, location_id], opts, :with_meta)
   end
@@ -161,17 +183,20 @@ defmodule :exponentialcms do
   def get_open_api_document(client), do: get_open_api_document(client, %{})
 
   @doc "`get_open_api_document/1` with options (a map or a proplist)."
-  @spec get_open_api_document(ExponentialCMS.Client.t(), map() | list()) :: {:ok, map()} | {:error, map()}
+  @spec get_open_api_document(ExponentialCMS.Client.t(), map() | list()) ::
+          {:ok, map()} | {:error, map()}
   def get_open_api_document(client, opts) do
     Erlang.call(&API.get_open_api_document_with_meta/2, [client], opts, :value)
   end
 
   @doc "Like `get_open_api_document/2`, as `{ok, Value, Meta}`: the value with the headers of the answer."
-  @spec get_open_api_document_with_meta(ExponentialCMS.Client.t()) :: {:ok, map(), map()} | {:error, map()}
+  @spec get_open_api_document_with_meta(ExponentialCMS.Client.t()) ::
+          {:ok, map(), map()} | {:error, map()}
   def get_open_api_document_with_meta(client), do: get_open_api_document_with_meta(client, %{})
 
   @doc "`get_open_api_document_with_meta/1` with options (a map or a proplist)."
-  @spec get_open_api_document_with_meta(ExponentialCMS.Client.t(), map() | list()) :: {:ok, map(), map()} | {:error, map()}
+  @spec get_open_api_document_with_meta(ExponentialCMS.Client.t(), map() | list()) ::
+          {:ok, map(), map()} | {:error, map()}
   def get_open_api_document_with_meta(client, opts) do
     Erlang.call(&API.get_open_api_document_with_meta/2, [client], opts, :with_meta)
   end
@@ -181,17 +206,20 @@ defmodule :exponentialcms do
   def resolve_path(client, path), do: resolve_path(client, path, %{})
 
   @doc "`resolve_path/2` with options (a map or a proplist)."
-  @spec resolve_path(ExponentialCMS.Client.t(), term(), map() | list()) :: {:ok, map()} | {:error, map()}
+  @spec resolve_path(ExponentialCMS.Client.t(), term(), map() | list()) ::
+          {:ok, map()} | {:error, map()}
   def resolve_path(client, path, opts) do
     Erlang.call(&API.resolve_path_with_meta/3, [client, path], opts, :value)
   end
 
   @doc "Like `resolve_path/3`, as `{ok, Value, Meta}`: the value with the headers of the answer."
-  @spec resolve_path_with_meta(ExponentialCMS.Client.t(), term()) :: {:ok, map(), map()} | {:error, map()}
+  @spec resolve_path_with_meta(ExponentialCMS.Client.t(), term()) ::
+          {:ok, map(), map()} | {:error, map()}
   def resolve_path_with_meta(client, path), do: resolve_path_with_meta(client, path, %{})
 
   @doc "`resolve_path_with_meta/2` with options (a map or a proplist)."
-  @spec resolve_path_with_meta(ExponentialCMS.Client.t(), term(), map() | list()) :: {:ok, map(), map()} | {:error, map()}
+  @spec resolve_path_with_meta(ExponentialCMS.Client.t(), term(), map() | list()) ::
+          {:ok, map(), map()} | {:error, map()}
   def resolve_path_with_meta(client, path, opts) do
     Erlang.call(&API.resolve_path_with_meta/3, [client, path], opts, :with_meta)
   end
@@ -201,17 +229,20 @@ defmodule :exponentialcms do
   def search(client, q), do: search(client, q, %{})
 
   @doc "`search/2` with options (a map or a proplist)."
-  @spec search(ExponentialCMS.Client.t(), term(), map() | list()) :: {:ok, map()} | {:error, map()}
+  @spec search(ExponentialCMS.Client.t(), term(), map() | list()) ::
+          {:ok, map()} | {:error, map()}
   def search(client, q, opts) do
     Erlang.call(&API.search_with_meta/3, [client, q], opts, :value)
   end
 
   @doc "Like `search/3`, as `{ok, Value, Meta}`: the value with the headers of the answer."
-  @spec search_with_meta(ExponentialCMS.Client.t(), term()) :: {:ok, map(), map()} | {:error, map()}
+  @spec search_with_meta(ExponentialCMS.Client.t(), term()) ::
+          {:ok, map(), map()} | {:error, map()}
   def search_with_meta(client, q), do: search_with_meta(client, q, %{})
 
   @doc "`search_with_meta/2` with options (a map or a proplist)."
-  @spec search_with_meta(ExponentialCMS.Client.t(), term(), map() | list()) :: {:ok, map(), map()} | {:error, map()}
+  @spec search_with_meta(ExponentialCMS.Client.t(), term(), map() | list()) ::
+          {:ok, map(), map()} | {:error, map()}
   def search_with_meta(client, q, opts) do
     Erlang.call(&API.search_with_meta/3, [client, q], opts, :with_meta)
   end
@@ -231,7 +262,8 @@ defmodule :exponentialcms do
   def get_version_with_meta(client), do: get_version_with_meta(client, %{})
 
   @doc "`get_version_with_meta/1` with options (a map or a proplist)."
-  @spec get_version_with_meta(ExponentialCMS.Client.t(), map() | list()) :: {:ok, map(), map()} | {:error, map()}
+  @spec get_version_with_meta(ExponentialCMS.Client.t(), map() | list()) ::
+          {:ok, map(), map()} | {:error, map()}
   def get_version_with_meta(client, opts) do
     Erlang.call(&API.get_version_with_meta/2, [client], opts, :with_meta)
   end

@@ -64,7 +64,8 @@ defmodule ExponentialCMS.MixProject do
         "Changelog" => "#{@source_url}/blob/main/CHANGELOG.md",
         "Exponential" => "https://github.com/se7enxweb/exponential"
       },
-      files: ~w(lib schema mix.exs README.md CHANGELOG.md LICENSING.md LICENSE-MIT LICENSE-LGPL-2.1-or-later
+      files:
+        ~w(lib schema mix.exs README.md CHANGELOG.md LICENSING.md LICENSE-MIT LICENSE-LGPL-2.1-or-later
                 LICENSE-GPL-2.0-or-later .formatter.exs)
     ]
   end

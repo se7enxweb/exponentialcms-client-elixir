@@ -36,13 +36,15 @@ defmodule ExponentialCMS.Decode do
   end
 
   def object(module, other, _fields) do
-    raise DecodeError, message: "#{inspect(module)}: an object was expected, not #{inspect(other)}"
+    raise DecodeError,
+      message: "#{inspect(module)}: an object was expected, not #{inspect(other)}"
   end
 
   defp field(type, map, wire) do
     value(type, Map.get(map, wire))
   rescue
-    error in DecodeError -> reraise DecodeError, [message: "#{wire}: #{error.message}"], __STACKTRACE__
+    error in DecodeError ->
+      reraise DecodeError, [message: "#{wire}: #{error.message}"], __STACKTRACE__
   end
 
   @doc "A value of a type; `nil` stays `nil`."
@@ -59,8 +61,11 @@ defmodule ExponentialCMS.Decode do
 
   def value(:datetime, value) when is_binary(value) do
     case DateTime.from_iso8601(value) do
-      {:ok, datetime, _offset} -> datetime
-      {:error, _reason} -> raise DecodeError, message: "not an RFC 3339 date and time: #{inspect(value)}"
+      {:ok, datetime, _offset} ->
+        datetime
+
+      {:error, _reason} ->
+        raise DecodeError, message: "not an RFC 3339 date and time: #{inspect(value)}"
     end
   end
 

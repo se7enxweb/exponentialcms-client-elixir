@@ -57,8 +57,13 @@ defmodule ExponentialCMS.Error do
 
   defp describe(%{reason: :status, status: status}), do: "the API answered #{status}"
   defp describe(%{reason: :not_modified}), do: "not modified (304)"
-  defp describe(%{reason: :transport, exception: exception}) when is_exception(exception), do: Exception.message(exception)
-  defp describe(%{reason: reason, detail: detail}) when is_binary(detail), do: "#{reason}: #{detail}"
+
+  defp describe(%{reason: :transport, exception: exception}) when is_exception(exception),
+    do: Exception.message(exception)
+
+  defp describe(%{reason: reason, detail: detail}) when is_binary(detail),
+    do: "#{reason}: #{detail}"
+
   defp describe(%{reason: reason}), do: to_string(reason)
 
   defp code_text(code) when is_atom(code), do: Atom.to_string(code)

@@ -24,7 +24,8 @@ defmodule ExponentialCMS.Request do
         {result, Map.merge(metadata, stop_metadata(result))}
       end)
     else
-      {:error, detail} -> {:error, %Error{reason: :invalid_argument, operation: spec.id, detail: detail}}
+      {:error, detail} ->
+        {:error, %Error{reason: :invalid_argument, operation: spec.id, detail: detail}}
     end
   end
 
@@ -32,9 +33,14 @@ defmodule ExponentialCMS.Request do
     known = Keyword.keys(spec.options) ++ [:headers, :req_options]
 
     cond do
-      not Keyword.keyword?(opts) -> {:error, "the options are not a keyword list: #{inspect(opts)}"}
-      (unknown = Keyword.keys(opts) -- known) != [] -> {:error, "unknown options #{inspect(unknown)}"}
-      true -> {:ok, opts}
+      not Keyword.keyword?(opts) ->
+        {:error, "the options are not a keyword list: #{inspect(opts)}"}
+
+      (unknown = Keyword.keys(opts) -- known) != [] ->
+        {:error, "unknown options #{inspect(unknown)}"}
+
+      true ->
+        {:ok, opts}
     end
   end
 
@@ -102,7 +108,9 @@ defmodule ExponentialCMS.Request do
         end
       end)
 
-    segments = Enum.map_join(path, "/", &URI.encode(&1, fn char -> URI.char_unreserved?(char) end))
+    segments =
+      Enum.map_join(path, "/", &URI.encode(&1, fn char -> URI.char_unreserved?(char) end))
+
     base = client.base_url <> "/" <> segments
 
     case query do
@@ -114,9 +122,16 @@ defmodule ExponentialCMS.Request do
   defp request_headers(client, headers, opts) do
     agent = client.user_agent || default_user_agent()
     base = [{"accept", @accept}, {"user-agent", agent}]
-    auth = if client.token, do: [{"authorization", "Bearer " <> String.trim(client.token)}], else: []
-    extra = for {name, value} <- Keyword.get(opts, :headers, []), do: {to_string(name), to_string(value)}
-    base ++ auth ++ Enum.map(headers, fn {name, value} -> {String.downcase(name), value} end) ++ extra
+
+    auth =
+      if client.token, do: [{"authorization", "Bearer " <> String.trim(client.token)}], else: []
+
+    extra =
+      for {name, value} <- Keyword.get(opts, :headers, []),
+          do: {to_string(name), to_string(value)}
+
+    base ++
+      auth ++ Enum.map(headers, fn {name, value} -> {String.downcase(name), value} end) ++ extra
   end
 
   @doc false
@@ -146,8 +161,11 @@ defmodule ExponentialCMS.Request do
       |> Req.merge(Keyword.get(opts, :req_options, []))
 
     case Req.request(req) do
-      {:ok, %Req.Response{} = response} -> answer(spec, response)
-      {:error, exception} -> {:error, %Error{reason: :transport, operation: spec.id, exception: exception}}
+      {:ok, %Req.Response{} = response} ->
+        answer(spec, response)
+
+      {:error, exception} ->
+        {:error, %Error{reason: :transport, operation: spec.id, exception: exception}}
     end
   end
 
@@ -177,7 +195,14 @@ defmodule ExponentialCMS.Request do
   end
 
   defp decode_error(spec, body, meta, detail) do
-    %Error{reason: :decode, operation: spec.id, status: meta.status, meta: meta, body: body, detail: detail}
+    %Error{
+      reason: :decode,
+      operation: spec.id,
+      status: meta.status,
+      meta: meta,
+      body: body,
+      detail: detail
+    }
   end
 
   defp failure(spec, status, body, meta) do

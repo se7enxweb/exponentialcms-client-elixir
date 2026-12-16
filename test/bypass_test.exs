@@ -9,7 +9,10 @@ defmodule ExponentialCMS.BypassTest do
 
   setup do
     bypass = Bypass.open()
-    client = ExponentialCMS.new("http://localhost:#{bypass.port}/api/content/v1", language: "eng-GB")
+
+    client =
+      ExponentialCMS.new("http://localhost:#{bypass.port}/api/content/v1", language: "eng-GB")
+
     {:ok, bypass: bypass, client: client}
   end
 
@@ -32,7 +35,9 @@ defmodule ExponentialCMS.BypassTest do
 
     assert {:ok, %{value: content, meta: meta}} = API.get_location_with_meta(client, 59)
     assert content.main_location_id == 59
-    assert {:error, %Error{reason: :not_modified}} = API.get_location(client, 59, if_none_match: meta.etag)
+
+    assert {:error, %Error{reason: :not_modified}} =
+             API.get_location(client, 59, if_none_match: meta.etag)
   end
 
   test "a refused connection is a transport error", %{bypass: bypass, client: client} do

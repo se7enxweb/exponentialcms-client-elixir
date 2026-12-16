@@ -54,15 +54,22 @@ defmodule ExponentialCMS.Client do
   @spec new(String.t(), keyword()) :: t()
   def new(base_url, opts \\ []) when is_binary(base_url) and is_list(opts) do
     case Keyword.keys(opts) -- @options do
-      [] -> :ok
-      unknown -> raise ArgumentError, "unknown options #{inspect(unknown)}; known: #{inspect(@options)}"
+      [] ->
+        :ok
+
+      unknown ->
+        raise ArgumentError, "unknown options #{inspect(unknown)}; known: #{inspect(@options)}"
     end
 
     base_url = String.trim(base_url)
 
     case URI.new(base_url) do
-      {:ok, %URI{scheme: scheme, host: host}} when scheme in ["http", "https"] and host not in [nil, ""] -> :ok
-      _other -> raise ArgumentError, "#{inspect(base_url)} is not an http or https address"
+      {:ok, %URI{scheme: scheme, host: host}}
+      when scheme in ["http", "https"] and host not in [nil, ""] ->
+        :ok
+
+      _other ->
+        raise ArgumentError, "#{inspect(base_url)} is not an http or https address"
     end
 
     struct!(__MODULE__, [base_url: String.trim_trailing(base_url, "/")] ++ opts)

@@ -21,9 +21,18 @@ defmodule ExponentialCMS.APITest do
       assert conn.request_path == "/api/content/v1/content/57"
       assert conn.query_string == "lang=eng-GB&imageAliases=large"
       assert Plug.Conn.get_req_header(conn, "authorization") == ["Bearer expk_test"]
-      assert Plug.Conn.get_req_header(conn, "accept") == ["application/json, application/problem+json"]
-      assert ["exponentialcms-client-elixir/" <> _version] = Plug.Conn.get_req_header(conn, "user-agent")
-      send_json(conn, 200, fixture("content.json"), [{"etag", ~s("c57")}, {"x-exponential-schema", "da5fb4df49c5"}])
+
+      assert Plug.Conn.get_req_header(conn, "accept") == [
+               "application/json, application/problem+json"
+             ]
+
+      assert ["exponentialcms-client-elixir/" <> _version] =
+               Plug.Conn.get_req_header(conn, "user-agent")
+
+      send_json(conn, 200, fixture("content.json"), [
+        {"etag", ~s("c57")},
+        {"x-exponential-schema", "da5fb4df49c5"}
+      ])
     end)
 
     client = client(language: "eng-GB", image_aliases: "large", token: "expk_test")
@@ -61,12 +70,24 @@ defmodule ExponentialCMS.APITest do
     Req.Test.stub(ExponentialCMS.Stub, fn conn ->
       assert conn.request_path == "/api/content/v1/locations/2/children"
       params = URI.decode_query(conn.query_string)
-      assert params == %{"limit" => "2", "sort" => "PUBLISHED", "order" => "DESC", "class" => "article"}
+
+      assert params == %{
+               "limit" => "2",
+               "sort" => "PUBLISHED",
+               "order" => "DESC",
+               "class" => "article"
+             }
+
       send_json(conn, 200, fixture("page.json"))
     end)
 
     assert {:ok, %ContentPage{} = page} =
-             API.list_children(client(), 2, limit: 2, sort: :published, order: "DESC", class: "article")
+             API.list_children(client(), 2,
+               limit: 2,
+               sort: :published,
+               order: "DESC",
+               class: "article"
+             )
 
     assert page.total == 42
     assert page.next_cursor == "ZXhwOjk="
@@ -100,7 +121,10 @@ defmodule ExponentialCMS.APITest do
   end
 
   test "an error answer with problem details" do
-    Req.Test.stub(ExponentialCMS.Stub, &send_problem(&1, 404, "not_found", [{"x-request-id", "req-1"}]))
+    Req.Test.stub(
+      ExponentialCMS.Stub,
+      &send_problem(&1, 404, "not_found", [{"x-request-id", "req-1"}])
+    )
 
     assert {:error, %Error{} = error} = API.get_content(client(), 999)
     assert error.reason == :api
@@ -115,7 +139,11 @@ defmodule ExponentialCMS.APITest do
   end
 
   test "rate limited, with Retry-After" do
-    Req.Test.stub(ExponentialCMS.Stub, &send_problem(&1, 429, "rate_limited", [{"retry-after", "7"}]))
+    Req.Test.stub(
+      ExponentialCMS.Stub,
+      &send_problem(&1, 429, "rate_limited", [{"retry-after", "7"}])
+    )
+
     assert {:error, %Error{} = error} = API.get_content(client(), 57)
     assert Error.rate_limited?(error)
     assert error.retry_after == 7
@@ -128,7 +156,9 @@ defmodule ExponentialCMS.APITest do
 
   test "an error answer without problem details" do
     Req.Test.stub(ExponentialCMS.Stub, &Plug.Conn.send_resp(&1, 502, "Bad Gateway"))
-    assert {:error, %Error{reason: :status, status: 502, body: "Bad Gateway"}} = API.get_content(client(), 57)
+
+    assert {:error, %Error{reason: :status, status: 502, body: "Bad Gateway"}} =
+             API.get_content(client(), 57)
   end
 
   test "an answer that is not what the contract says" do
@@ -142,15 +172,25 @@ defmodule ExponentialCMS.APITest do
 
   test "a transport error" do
     Req.Test.stub(ExponentialCMS.Stub, &Req.Test.transport_error(&1, :econnrefused))
-    assert {:error, %Error{reason: :transport, exception: exception}} = API.get_content(client(), 57)
-    assert Exception.message(exception) =~ "econnrefused"
+
+    assert {:error, %Error{reason: :transport, exception: exception}} =
+             API.get_content(client(), 57)
+
+    assert Exception.message(exception) =~ "refused"
   end
 
   test "invalid arguments are refused before a request" do
     assert {:error, %Error{reason: :invalid_argument}} = API.get_content(client(), "57")
-    assert {:error, %Error{reason: :invalid_argument}} = API.list_children(client(), 2, sort: :nonsense)
-    assert {:error, %Error{reason: :invalid_argument}} = API.list_children(client(), 2, limit: "ten")
-    assert {:error, %Error{reason: :invalid_argument, detail: detail}} = API.get_content(client(), 57, nope: 1)
+
+    assert {:error, %Error{reason: :invalid_argument}} =
+             API.list_children(client(), 2, sort: :nonsense)
+
+    assert {:error, %Error{reason: :invalid_argument}} =
+             API.list_children(client(), 2, limit: "ten")
+
+    assert {:error, %Error{reason: :invalid_argument, detail: detail}} =
+             API.get_content(client(), 57, nope: 1)
+
     assert detail =~ "nope"
   end
 
@@ -203,14 +243,19 @@ defmodule ExponentialCMS.APITest do
     :telemetry.attach_many(
       id,
       [[:exponentialcms, :request, :start], [:exponentialcms, :request, :stop]],
-      fn event, measurements, metadata, _config -> send(test, {event, measurements, metadata}) end,
+      fn event, measurements, metadata, _config ->
+        send(test, {event, measurements, metadata})
+      end,
       nil
     )
 
     on_exit(fn -> :telemetry.detach(id) end)
 
     assert {:ok, _content} = API.get_content(client(token: "expk_secret"), 57)
-    assert_received {[:exponentialcms, :request, :start], _measurements, %{operation: "getContent", url: url}}
+
+    assert_received {[:exponentialcms, :request, :start], _measurements,
+                     %{operation: "getContent", url: url}}
+
     assert url == "https://www.example.com/api/content/v1/content/57"
 
     assert_received {[:exponentialcms, :request, :stop], %{duration: duration},

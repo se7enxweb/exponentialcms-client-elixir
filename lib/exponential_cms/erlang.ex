@@ -8,7 +8,11 @@ defmodule ExponentialCMS.Erlang do
 
   @spec new(iodata(), map() | list()) :: {:ok, Client.t()} | {:error, map()}
   def new(base_url, opts) do
-    {:ok, Client.new(text(base_url), opts |> keyword() |> Enum.map(fn {key, value} -> {key, text(value)} end))}
+    {:ok,
+     Client.new(
+       text(base_url),
+       opts |> keyword() |> Enum.map(fn {key, value} -> {key, text(value)} end)
+     )}
   rescue
     error in ArgumentError ->
       {:error, plain(%Error{reason: :invalid_argument, detail: Exception.message(error)})}
@@ -37,7 +41,7 @@ defmodule ExponentialCMS.Erlang do
 
   # Erlang text: a charlist or an iolist becomes a binary; everything else stays as it is.
   defp text(value) when is_list(value) do
-    if value != [] and List.ascii_printable?(value) or iolist?(value) do
+    if (value != [] and List.ascii_printable?(value)) or iolist?(value) do
       IO.chardata_to_string(value)
     else
       value
@@ -61,7 +65,9 @@ defmodule ExponentialCMS.Erlang do
     value |> Map.from_struct() |> Map.delete(:__exception__) |> plain()
   end
 
-  def plain(value) when is_map(value), do: Map.new(value, fn {key, item} -> {key, plain(item)} end)
+  def plain(value) when is_map(value),
+    do: Map.new(value, fn {key, item} -> {key, plain(item)} end)
+
   def plain(value) when is_list(value), do: Enum.map(value, &plain/1)
   def plain(value), do: value
 end
