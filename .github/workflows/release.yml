@@ -1,0 +1,103 @@
+name: Release
+
+# A tag v<version> on main whose version is the one in mix.exs becomes a GitHub release with the Hex package attached
+# and, once the owner has set the repository secret HEX_API_KEY (OWNER-CHECKLIST.md), the package exponentialcms_client
+# on Hex with its documentation on HexDocs. A published version is never changed or replaced; the next fix is the next
+# version (the last position counts on: 0.0.9, 0.0.10).
+
+on:
+  push:
+    tags: ['v*']
+  # A tag whose push started no run, or Hex after the secret was set: run it by hand
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 'The existing tag v<version> to release'
+        required: true
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-${{ github.event.inputs.tag || github.ref }}
+  cancel-in-progress: false
+
+env:
+  ELIXIR_VERSION: "1.20"
+  OTP_VERSION: "28"
+
+jobs:
+  github:
+    name: GitHub release
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          ref: ${{ github.event.inputs.tag || github.ref }}
+      - name: The tag being released
+        run: |
+          echo "TAG=${{ github.event.inputs.tag || github.ref_name }}" >> "$GITHUB_ENV"
+          echo "VERSION=$(sed -n 's/^  @version "\(.*\)"$/\1/p' mix.exs | head -1)" >> "$GITHUB_ENV"
+      - name: The tag is on main and is the version of mix.exs
+        run: |
+          if [ "$TAG" != "v$VERSION" ]; then echo "::error::the tag $TAG is not v$VERSION"; exit 1; fi
+          git fetch --quiet origin main
+          git merge-base --is-ancestor "$(git rev-parse HEAD)" origin/main || { echo "::error::the tag is not on main"; exit 1; }
+      - uses: erlef/setup-beam@v1
+        with:
+          elixir-version: ${{ env.ELIXIR_VERSION }}
+          otp-version: ${{ env.OTP_VERSION }}
+      - run: mix deps.get
+      - run: mix test
+        env:
+          MIX_ENV: test
+      - name: Build the package
+        run: |
+          mix hex.build
+          mkdir -p dist && mv "exponentialcms_client-$VERSION.tar" dist/
+          (cd dist && sha256sum * > SHA256SUMS)
+      - name: GitHub release with the package
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if gh release view "$TAG" >/dev/null 2>&1; then echo "the release $TAG exists; it is never changed"; exit 0; fi
+          notes=$(awk "/^## $VERSION\$/{f=1;next} /^## /{f=0} f" CHANGELOG.md)
+          gh release create "$TAG" --title "$TAG" --notes "$notes" dist/*
+
+  hex:
+    name: Hex and HexDocs
+    needs: github
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.inputs.tag || github.ref }}
+      - name: Publish only with the key, and never a version that is on Hex already
+        env:
+          HEX_API_KEY: ${{ secrets.HEX_API_KEY }}
+        run: |
+          version=$(sed -n 's/^  @version "\(.*\)"$/\1/p' mix.exs | head -1)
+          echo "VERSION=$version" >> "$GITHUB_ENV"
+          if [ -z "$HEX_API_KEY" ]; then echo "::notice::HEX_API_KEY is not set: Hex is skipped (OWNER-CHECKLIST.md)"; echo "SKIP=1" >> "$GITHUB_ENV"; exit 0; fi
+          if curl -fsS -o /dev/null "https://hex.pm/api/packages/exponentialcms_client/releases/$version"; then
+            echo "exponentialcms_client $version is on Hex already"; echo "SKIP=1" >> "$GITHUB_ENV"
+          fi
+      - if: env.SKIP != '1'
+        uses: erlef/setup-beam@v1
+        with:
+          elixir-version: ${{ env.ELIXIR_VERSION }}
+          otp-version: ${{ env.OTP_VERSION }}
+      - if: env.SKIP != '1'
+        run: mix deps.get
+      # The package and its documentation (HexDocs) in one step
+      - if: env.SKIP != '1'
+        env:
+          HEX_API_KEY: ${{ secrets.HEX_API_KEY }}
+        run: mix hex.publish --yes
+      - if: env.SKIP != '1'
+        run: |
+          for _ in $(seq 1 30); do curl -fsS -o /dev/null "https://hex.pm/api/packages/exponentialcms_client/releases/$VERSION" && break; sleep 10; done
+          curl -fsS -o /dev/null "https://hex.pm/api/packages/exponentialcms_client/releases/$VERSION" && echo "PASS exponentialcms_client $VERSION on Hex"

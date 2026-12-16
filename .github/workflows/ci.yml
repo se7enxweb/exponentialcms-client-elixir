@@ -1,0 +1,145 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  MIX_ENV: test
+  # The newest Elixir and Erlang/OTP: lint, Dialyzer, the documentation, the package.
+  ELIXIR_LATEST: "1.20"
+  OTP_LATEST: "28"
+
+jobs:
+  # The contract in schema/ is valid OpenAPI 3.1 and the generated code is what it generates (with mix format).
+  contract:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install openapi-spec-validator==0.7.2
+      - run: python3 scripts/validate.py
+      - uses: erlef/setup-beam@v1
+        with:
+          elixir-version: ${{ env.ELIXIR_LATEST }}
+          otp-version: ${{ env.OTP_LATEST }}
+      - run: scripts/generate.sh
+      - name: The generated client is current
+        run: |
+          if [ -n "$(git status --porcelain)" ]; then git status --short | head -40; git diff | head -300; echo "::error::run scripts/generate.sh and commit the result"; exit 1; fi
+      - name: The generated files, to compare
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: generated
+          path: |
+            lib/exponential_cms/models.ex
+            lib/exponential_cms/api.ex
+            lib/exponentialcms.ex
+
+  lint:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: erlef/setup-beam@v1
+        id: beam
+        with:
+          elixir-version: ${{ env.ELIXIR_LATEST }}
+          otp-version: ${{ env.OTP_LATEST }}
+      - uses: actions/cache@v4
+        with:
+          path: |
+            deps
+            _build
+            priv/plts
+          key: lint-${{ steps.beam.outputs.otp-version }}-${{ steps.beam.outputs.elixir-version }}-${{ hashFiles('mix.exs') }}
+      - run: mix deps.get
+      - run: mix format --check-formatted
+      - run: mix compile --warnings-as-errors
+      - run: mix credo --strict
+      - run: mix dialyzer --format github
+
+  # The documentation as HexDocs builds it, without a warning.
+  docs:
+    runs-on: ubuntu-latest
+    env:
+      MIX_ENV: dev
+    steps:
+      - uses: actions/checkout@v4
+      - uses: erlef/setup-beam@v1
+        with:
+          elixir-version: ${{ env.ELIXIR_LATEST }}
+          otp-version: ${{ env.OTP_LATEST }}
+      - run: mix deps.get
+      - run: mix docs --warnings-as-errors
+
+  test:
+    name: test (Elixir ${{ matrix.elixir }}, OTP ${{ matrix.otp }})
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { elixir: "1.15", otp: "26" }
+          - { elixir: "1.16", otp: "26" }
+          - { elixir: "1.17", otp: "27" }
+          - { elixir: "1.18", otp: "27" }
+          - { elixir: "1.19", otp: "28" }
+          - { elixir: "1.20", otp: "28" }
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: erlef/setup-beam@v1
+        with:
+          elixir-version: ${{ matrix.elixir }}
+          otp-version: ${{ matrix.otp }}
+      - run: mix deps.get
+      - run: mix test
+
+  # The facade from plain Erlang: the module exponentialcms, called by erl, not by Elixir.
+  erlang:
+    runs-on: ubuntu-latest
+    env:
+      MIX_ENV: prod
+    steps:
+      - uses: actions/checkout@v4
+      - uses: erlef/setup-beam@v1
+        with:
+          elixir-version: ${{ env.ELIXIR_LATEST }}
+          otp-version: ${{ env.OTP_LATEST }}
+      - run: mix deps.get --only prod
+      - run: mix compile
+      - name: Erlang calls the client
+        run: |
+          mkdir -p _build/erl
+          erlc -o _build/erl examples/erlang/exponentialcms_example.erl
+          elixir_ebin=$(elixir -e 'IO.puts(:code.lib_dir(:elixir))')/ebin
+          logger_ebin=$(elixir -e 'IO.puts(:code.lib_dir(:logger))')/ebin
+          erl -noshell -pa "$elixir_ebin" "$logger_ebin" _build/prod/lib/*/ebin _build/erl \
+            -eval 'exponentialcms_example:smoke(), init:stop().'
+
+  package:
+    runs-on: ubuntu-latest
+    env:
+      MIX_ENV: dev
+    steps:
+      - uses: actions/checkout@v4
+      - uses: erlef/setup-beam@v1
+        with:
+          elixir-version: ${{ env.ELIXIR_LATEST }}
+          otp-version: ${{ env.OTP_LATEST }}
+      - run: mix deps.get
+      - run: mix hex.build
+      - run: tar -tf exponentialcms_client-*.tar
+
+  reuse:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: fsfe/reuse-action@v5
