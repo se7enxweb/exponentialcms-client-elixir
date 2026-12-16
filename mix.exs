@@ -41,7 +41,19 @@ defmodule ExponentialCMS.MixProject do
       {:ex_doc, "~> 0.34", only: :dev, runtime: false},
       {:credo, "~> 1.7", only: [:dev, :test], runtime: false},
       {:dialyxir, "~> 1.4", only: [:dev, :test], runtime: false}
-    ]
+    ] ++ otp26_test_deps()
+  end
+
+  # Bypass runs on Cowboy; cowlib 2.20 and later use maybe expressions, which Erlang/OTP 26 does not compile.
+  defp otp26_test_deps do
+    if String.to_integer(System.otp_release()) < 27 do
+      [
+        {:cowboy, "~> 2.14.0", only: :test, override: true},
+        {:cowlib, "~> 2.18.0", only: :test, override: true}
+      ]
+    else
+      []
+    end
   end
 
   defp package do

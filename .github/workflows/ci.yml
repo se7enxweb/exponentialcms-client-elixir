@@ -31,18 +31,16 @@ jobs:
           elixir-version: ${{ env.ELIXIR_LATEST }}
           otp-version: ${{ env.OTP_LATEST }}
       - run: scripts/generate.sh
-      - name: The generated client is current
+      - name: The generated client is current and every file is formatted
         run: |
-          if [ -n "$(git status --porcelain)" ]; then git status --short | head -40; git diff | head -300; echo "::error::run scripts/generate.sh and commit the result"; exit 1; fi
-      - name: The generated files, to compare
+          mix format
+          if [ -n "$(git status --porcelain)" ]; then git status --short | head -40; git diff > format.patch; git diff | head -100; echo "::error::run scripts/generate.sh and mix format, and commit the result (the patch is the artifact format-patch)"; exit 1; fi
+      - name: The difference, as a patch
         if: failure()
         uses: actions/upload-artifact@v4
         with:
-          name: generated
-          path: |
-            lib/exponential_cms/models.ex
-            lib/exponential_cms/api.ex
-            lib/exponentialcms.ex
+          name: format-patch
+          path: format.patch
 
   lint:
     runs-on: ubuntu-latest

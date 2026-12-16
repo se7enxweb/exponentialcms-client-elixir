@@ -1,5 +1,5 @@
 defmodule ExponentialCMS do
-  @moduledoc """
+  @moduledoc ~S"""
   The Elixir client of the [Exponential](https://github.com/se7enxweb/exponential) content REST API
   (`/api/content/v1`), generated from the kernel's headless contract (OpenAPI 3.1).
 
