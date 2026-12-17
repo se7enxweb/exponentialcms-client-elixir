@@ -7,10 +7,10 @@ defmodule ExponentialCMS.APITest do
   alias ExponentialCMS.Error
   alias ExponentialCMS.Meta
   alias ExponentialCMS.Models.Content
-  alias ExponentialCMS.Models.EditorialContentResult
-  alias ExponentialCMS.Models.EditorialLocationMoveRequest
   alias ExponentialCMS.Models.ContentPage
   alias ExponentialCMS.Models.ContentReference
+  alias ExponentialCMS.Models.EditorialContentResult
+  alias ExponentialCMS.Models.EditorialLocationMoveRequest
   alias ExponentialCMS.Models.Image
   alias ExponentialCMS.Models.RichText
   alias ExponentialCMS.Models.Version

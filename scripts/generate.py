@@ -332,9 +332,10 @@ def refs(ir, found):
 
 
 def alias_lines(names, own, more=()):
-    """The alias lines of a module, sorted as credo wants them: the schemas it names (never its own) and more."""
+    """The alias lines of a module, sorted as credo wants them (without regard to case): the schemas it names (never
+    its own) and more."""
     full = [module(name) for name in names if name != own] + list(more)
-    return [f"  alias {name}" for name in sorted(full)]
+    return [f"  alias {name}" for name in sorted(full, key=lambda name: (name.lower(), name))]
 
 
 def short_for(own, aliased):
