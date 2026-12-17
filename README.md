@@ -19,7 +19,7 @@ the contract generates. The Contract workflow takes the kernel's current contrac
 ```elixir
 def deps do
   [
-    {:exponentialcms_client, "~> 0.0.1"}
+    {:exponentialcms_client, "~> 0.0.2"}
   ]
 end
 ```
@@ -55,7 +55,14 @@ end
 
 - Every operation of the contract is a function of `ExponentialCMS.API`: the client, the required parameters, and
   a keyword list of the optional ones (`:limit`, `:cursor`, `:sort`, `:order`, `:lang`, `:image_aliases`,
-  `:if_none_match` ...). Enum parameters take atoms (`sort: :published`) or the value as the API writes it.
+  `:if_none_match` ...). Enum parameters take atoms (`sort: :published`) or the value as the API writes it; list
+  parameters take a list and are sent comma separated.
+- The operations that change content (drafts, versions, locks, locations, translations, approval, scheduling,
+  uploads, focal points) send their request body as JSON: the struct of its schema (`nil` fields are not sent) or a
+  map with the names of the API. A required body is the argument after the parameters, an optional one the option
+  `:body`.
+- `ExponentialCMS.resolve(client, "/about-us")` reads the content at a URL alias. It sends the alias as `urlAlias`
+  and as `path`, so that kernels from before `urlAlias` answer too.
 - The `_with_meta` variant of each function gives `%ExponentialCMS.Response{value: value, meta: meta}`; `meta` has
   `etag`, `schema` (`X-Exponential-Schema`), `cache_tags`, `request_id`, `rate_limit_remaining` and every header.
 - The client keeps the base URL, the language and image aliases every request reads unless it sets its own, the
@@ -70,6 +77,17 @@ end
   `{:list, ExponentialCMS.Models.ContentReference}` ...).
 - Dates and times are `DateTime`s; enum values the client knows are atoms, and a value a newer installation sends
   stays a string.
+
+### Changing content
+
+```elixir
+alias ExponentialCMS.Models.EditorialLocationMoveRequest
+
+{:ok, result} =
+  ExponentialCMS.API.editorial_location_move(client, 59, %EditorialLocationMoveRequest{new_parent_node_id: 2})
+
+{:ok, _result} = ExponentialCMS.API.editorial_location_remove(client, 59, body: %{"moveToTrash" => true})
+```
 
 ### ETags
 
@@ -128,7 +146,7 @@ package (rebar.config):
 ```erlang
 {plugins, [rebar_mix]}.
 {provider_hooks, [{post, [{compile, {mix, consolidate_protocols}}]}]}.
-{deps, [{exponentialcms_client, "0.0.1"}]}.
+{deps, [{exponentialcms_client, "0.0.2"}]}.
 ```
 
 Add `exponentialcms_client` to the `applications` of your `.app.src`, then:
@@ -149,7 +167,7 @@ end.
 ## Your own classes
 
 This client covers the kernel's core contract: the operations and value types every installation has. A class's
-content comes as `ExponentialCMS.Models.ContentBase` with its fields as JSON values. For structs of your site's own
+content comes as `ExponentialCMS.Models.Content` with its fields as JSON values. For structs of your site's own
 classes, point the generator at its document: `scripts/generate.sh` with `schema/exponential-core.openapi.json`
 replaced by `https://www.example.com/api/openapi.json`.
 
@@ -174,7 +192,7 @@ The same contract, generated for other platforms. The contract itself is describ
 - **Java**: pure Java client for Java 11+ on java.net.http and Jackson, synchronous and CompletableFuture, with a JPMS module. `implementation("earth.exponential:exponentialcms-client-java:0.0.1")` from [Maven Central](https://central.sonatype.com/artifact/earth.exponential/exponentialcms-client-java), source [exponentialcms-client-java](https://github.com/se7enxweb/exponentialcms-client-java).
 - **Ruby**: client for Ruby 3.1+ on Faraday 2. `gem install exponentialcms-client` from [RubyGems](https://rubygems.org/gems/exponentialcms-client), source [exponentialcms-client-ruby](https://github.com/se7enxweb/exponentialcms-client-ruby).
 - **CFML**: components for Lucee 5.4 and 6, Adobe ColdFusion 2021 to 2025 and BoxLang on cfhttp, also a ColdBox and CommandBox module. Source on GitHub; the ForgeBox release is pending, source [exponentialcms-client-cfml](https://github.com/se7enxweb/exponentialcms-client-cfml).
-- **Elixir and Erlang** (this repo): client on Req and Finch with Telemetry events, and the module exponentialcms for Erlang and rebar3. `{:exponentialcms_client, "~> 0.0.1"}` from [Hex](https://hex.pm/packages/exponentialcms_client), source [exponentialcms-client-elixir](https://github.com/se7enxweb/exponentialcms-client-elixir).
+- **Elixir and Erlang** (this repo): client on Req and Finch with Telemetry events, and the module exponentialcms for Erlang and rebar3. `{:exponentialcms_client, "~> 0.0.2"}` from [Hex](https://hex.pm/packages/exponentialcms_client), source [exponentialcms-client-elixir](https://github.com/se7enxweb/exponentialcms-client-elixir).
 - **Lua**: client for Lua 5.1 to 5.4 and LuaJIT, on OpenResty (lua-resty-http), LuaSocket and Neovim. From [GitHub releases](https://github.com/se7enxweb/exponentialcms-client-lua/releases), source [exponentialcms-client-lua](https://github.com/se7enxweb/exponentialcms-client-lua).
 - **Perl**: CPAN distribution for Perl 5.16 and later, on HTTP::Tiny, LWP or Mojo::UserAgent. From [GitHub releases](https://github.com/se7enxweb/exponentialcms-client-perl/releases), source [exponentialcms-client-perl](https://github.com/se7enxweb/exponentialcms-client-perl).
 - **Tcl**: package for Tcl 8.6 and 9, on the http and tls packages. From [GitHub releases](https://github.com/se7enxweb/exponentialcms-client-tcl/releases), source [exponentialcms-client-tcl](https://github.com/se7enxweb/exponentialcms-client-tcl).
@@ -261,7 +279,7 @@ The same contract, generated for other platforms. The contract itself is describ
 
 ## Versions
 
-The first version is 0.0.1 (`@version` in `mix.exs`). A version is a tag `v<version>` on `main`; a published version
+The first version was 0.0.1; the current one is `@version` in `mix.exs`. A version is a tag `v<version>` on `main`; a published version
 is never changed or replaced. The supported Elixir (1.15) and Erlang/OTP (26) only move up in a new version.
 
 ## Licensing

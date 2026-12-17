@@ -24,6 +24,7 @@ defmodule ExponentialCMS.Decode do
           | :string
           | :datetime
           | :map
+          | :any
           | {:struct, module()}
           | {:enum, module()}
           | {:list, spec()}
@@ -55,6 +56,7 @@ defmodule ExponentialCMS.Decode do
   def value(:boolean, value) when is_boolean(value), do: value
   def value(:string, value) when is_binary(value), do: value
   def value(:map, value) when is_map(value), do: value
+  def value(:any, value), do: value
   def value({:struct, module}, value), do: module.decode(value)
   def value({:enum, module}, value) when is_binary(value), do: module.decode(value)
   def value({:list, type}, value) when is_list(value), do: Enum.map(value, &value(type, &1))

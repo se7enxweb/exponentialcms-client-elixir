@@ -7,7 +7,8 @@ defmodule ExponentialCMS.APITest do
   alias ExponentialCMS.Error
   alias ExponentialCMS.Meta
   alias ExponentialCMS.Models.Content
-  alias ExponentialCMS.Models.ContentBase
+  alias ExponentialCMS.Models.EditorialContentResult
+  alias ExponentialCMS.Models.EditorialLocationMoveRequest
   alias ExponentialCMS.Models.ContentPage
   alias ExponentialCMS.Models.ContentReference
   alias ExponentialCMS.Models.Image
@@ -36,7 +37,7 @@ defmodule ExponentialCMS.APITest do
     end)
 
     client = client(language: "eng-GB", image_aliases: "large", token: "expk_test")
-    assert {:ok, %ContentBase{} = content} = API.get_content(client, 57)
+    assert {:ok, %Content{} = content} = API.get_content(client, 57)
     assert content.id == 57
     assert content.class_identifier == "article"
     assert content.languages == ["eng-GB", "ger-DE"]
@@ -63,7 +64,7 @@ defmodule ExponentialCMS.APITest do
       send_json(conn, 200, fixture("content.json"))
     end)
 
-    assert {:ok, %ContentBase{}} = API.get_content(client(language: "eng-GB"), 57, lang: "ger-DE")
+    assert {:ok, %Content{}} = API.get_content(client(language: "eng-GB"), 57, lang: "ger-DE")
   end
 
   test "list_children sends the parameters and reads a page" do
@@ -91,7 +92,7 @@ defmodule ExponentialCMS.APITest do
 
     assert page.total == 42
     assert page.next_cursor == "ZXhwOjk="
-    assert [%ContentBase{name: "Hello"}, %ContentBase{name: "Second"}] = page.items
+    assert [%Content{name: "Hello"}, %Content{name: "Second"}] = page.items
     assert page.links.prev == nil
   end
 
@@ -105,11 +106,63 @@ defmodule ExponentialCMS.APITest do
 
     Req.Test.stub(ExponentialCMS.Stub, fn conn ->
       assert conn.request_path == "/api/content/v1/resolve"
-      assert URI.decode_query(conn.query_string) == %{"path" => "/about us"}
+
+      assert URI.decode_query(conn.query_string) == %{
+               "urlAlias" => "/about us",
+               "path" => "/about us"
+             }
+
       send_json(conn, 200, fixture("content.json"))
     end)
 
-    assert {:ok, _content} = API.resolve_path(client(), "/about us")
+    assert {:ok, %Content{id: 57}} = ExponentialCMS.resolve(client(), "/about us")
+  end
+
+  test "list parameters are sent comma separated" do
+    Req.Test.stub(ExponentialCMS.Stub, fn conn ->
+      assert conn.request_path == "/api/content/v1/access/check"
+      assert conn.query_string == "functions=content%2Fread,content%2Fedit"
+      send_json(conn, 200, ~s({}))
+    end)
+
+    assert {:ok, _checks} = API.access_check(client(), ["content/read", "content/edit"])
+
+    assert {:error, %Error{reason: :invalid_argument}} =
+             API.access_capabilities(client(), [2, "three"])
+  end
+
+  test "a POST sends its body as JSON" do
+    Req.Test.stub(ExponentialCMS.Stub, fn conn ->
+      assert conn.method == "POST"
+      assert conn.request_path == "/api/content/v1/editorial/locations/59/move"
+      assert Plug.Conn.get_req_header(conn, "content-type") == ["application/json"]
+      {:ok, body, conn} = Plug.Conn.read_body(conn)
+      assert Jason.decode!(body) == %{"newParentNodeId" => 2}
+
+      result = ~s({"status": "DONE", "contentId": 57, "nodeId": 59, "version": null})
+      send_json(conn, 200, result)
+    end)
+
+    move = %EditorialLocationMoveRequest{new_parent_node_id: 2}
+
+    assert {:ok, %EditorialContentResult{status: :done, node_id: 59, version: nil}} =
+             API.editorial_location_move(client(), 59, move)
+
+    assert {:ok, %EditorialContentResult{}} =
+             API.editorial_location_move(client(), 59, %{"newParentNodeId" => 2})
+  end
+
+  test "a DELETE with an optional body, and a problem answer to it" do
+    Req.Test.stub(ExponentialCMS.Stub, fn conn ->
+      assert conn.method == "DELETE"
+      assert conn.request_path == "/api/content/v1/editorial/locations/59"
+      {:ok, body, conn} = Plug.Conn.read_body(conn)
+      assert Jason.decode!(body) == %{"moveToTrash" => false}
+      send_problem(conn, 403, "forbidden")
+    end)
+
+    assert {:error, %Error{reason: :api, status: 403, problem: %{code: :forbidden}}} =
+             API.editorial_location_remove(client(), 59, body: %{"moveToTrash" => false})
   end
 
   test "get_version reads nested objects" do
@@ -210,7 +263,7 @@ defmodule ExponentialCMS.APITest do
       end
     end)
 
-    assert {:ok, %Response{value: %ContentBase{id: 57}, meta: %Meta{} = meta}} =
+    assert {:ok, %Response{value: %Content{id: 57}, meta: %Meta{} = meta}} =
              API.get_content_with_meta(client(), 57)
 
     assert meta.status == 200
@@ -230,9 +283,9 @@ defmodule ExponentialCMS.APITest do
     assert {:ok, %{"openapi" => "3.1.0"}} = API.get_open_api_document(client())
   end
 
-  test "Content decodes as ContentBase" do
+  test "Content decodes the content of any class" do
     json = Jason.decode!(fixture("content.json"))
-    assert %ContentBase{id: 57} = Content.decode(json)
+    assert %Content{id: 57, class_identifier: "article"} = Content.decode(json)
   end
 
   test "telemetry events of a request" do

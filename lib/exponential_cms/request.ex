@@ -4,6 +4,7 @@ defmodule ExponentialCMS.Request do
   alias ExponentialCMS.Client
   alias ExponentialCMS.Decode
   alias ExponentialCMS.DecodeError
+  alias ExponentialCMS.Encode
   alias ExponentialCMS.Error
   alias ExponentialCMS.Meta
   alias ExponentialCMS.Models.Problem
@@ -15,12 +16,13 @@ defmodule ExponentialCMS.Request do
   @spec run(Client.t(), map(), list(), keyword()) :: {:ok, Response.t()} | {:error, Error.t()}
   def run(%Client{} = client, spec, args, opts) do
     with {:ok, opts} <- options(spec, opts),
-         {:ok, path, query, headers} <- parameters(spec, args, opts) do
+         {:ok, path, query, headers} <- parameters(spec, args, opts),
+         {:ok, body} <- body(spec, opts) do
       url = url(client, spec, path, query)
-      metadata = %{operation: spec.id, method: :get, url: url, client: client}
+      metadata = %{operation: spec.id, method: spec.method, url: url, client: client}
 
       :telemetry.span([:exponentialcms, :request], metadata, fn ->
-        result = send_request(client, spec, url, headers, opts)
+        result = send_request(client, spec, url, headers, body, opts)
         {result, Map.merge(metadata, stop_metadata(result))}
       end)
     else
@@ -30,7 +32,7 @@ defmodule ExponentialCMS.Request do
   end
 
   defp options(spec, opts) when is_list(opts) do
-    known = Keyword.keys(spec.options) ++ [:headers, :req_options]
+    known = Keyword.keys(spec.options) ++ [:headers, :req_options] ++ body_option(spec)
 
     cond do
       not Keyword.keyword?(opts) ->
@@ -45,6 +47,28 @@ defmodule ExponentialCMS.Request do
   end
 
   defp options(_spec, opts), do: {:error, "the options are not a keyword list: #{inspect(opts)}"}
+
+  defp body_option(%{body: nil}), do: []
+  defp body_option(_spec), do: [:body]
+
+  # The request body as JSON text, or nil when the operation sends none
+  defp body(%{body: nil}, _opts), do: {:ok, nil}
+
+  defp body(%{body: {required, type}}, opts) do
+    case Keyword.get(opts, :body) do
+      nil when required == :required ->
+        {:error, "the request body is required"}
+
+      nil ->
+        {:ok, nil}
+
+      value ->
+        case Encode.body(type, value) do
+          {:ok, json} -> {:ok, json}
+          {:error, detail} -> {:error, "body: #{detail}"}
+        end
+    end
+  end
 
   defp parameters(spec, args, opts) do
     with {:ok, values} <- encode_all(Enum.zip(spec.args, args)),
@@ -82,6 +106,17 @@ defmodule ExponentialCMS.Request do
   defp encode(:boolean, value) when is_boolean(value), do: {:ok, Atom.to_string(value)}
   defp encode(:string, value) when is_binary(value), do: {:ok, value}
 
+  # style form, explode false: the values comma separated
+  defp encode({:list, type}, values) when is_list(values) do
+    encoded = Enum.map(values, &encode(type, &1))
+
+    if Enum.all?(encoded, &match?({:ok, _text}, &1)) do
+      {:ok, {:list, Enum.map(encoded, fn {:ok, text} -> text end)}}
+    else
+      :error
+    end
+  end
+
   defp encode({:enum, module}, value) when is_atom(value) or is_binary(value) do
     {:ok, module.to_wire(value)}
   rescue
@@ -91,6 +126,7 @@ defmodule ExponentialCMS.Request do
   defp encode(_type, _value), do: :error
 
   defp describe({:enum, module}), do: "value of #{inspect(module)}"
+  defp describe({:list, type}), do: "list of #{describe(type)}"
   defp describe(type), do: to_string(type)
 
   defp url(client, spec, path, query) do
@@ -115,13 +151,21 @@ defmodule ExponentialCMS.Request do
 
     case query do
       [] -> base
-      query -> base <> "?" <> URI.encode_query(query, :rfc3986)
+      query -> base <> "?" <> Enum.map_join(query, "&", &query_pair/1)
     end
   end
 
-  defp request_headers(client, headers, opts) do
+  defp query_pair({name, {:list, values}}),
+    do: escape(name) <> "=" <> Enum.map_join(values, ",", &escape/1)
+
+  defp query_pair({name, value}), do: escape(name) <> "=" <> escape(value)
+
+  defp escape(text), do: URI.encode(text, &URI.char_unreserved?/1)
+
+  defp request_headers(client, headers, body, opts) do
     agent = client.user_agent || default_user_agent()
     base = [{"accept", @accept}, {"user-agent", agent}]
+    base = if body, do: base ++ [{"content-type", "application/json"}], else: base
 
     auth =
       if client.token, do: [{"authorization", "Bearer " <> String.trim(client.token)}], else: []
@@ -146,12 +190,13 @@ defmodule ExponentialCMS.Request do
     "exponentialcms-client-elixir/" <> version
   end
 
-  defp send_request(client, spec, url, headers, opts) do
+  defp send_request(client, spec, url, headers, body, opts) do
     req =
       [
-        method: :get,
+        method: spec.method,
         url: url,
-        headers: request_headers(client, headers, opts),
+        headers: request_headers(client, headers, body, opts),
+        body: body,
         retry: false,
         decode_body: false,
         receive_timeout: client.timeout

@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
-"""Generates the Elixir client from the kernel's core contract.
+"""Generates the Elixir client from one of the kernel's contracts.
 
-Reads schema/exponential-core.openapi.json (OpenAPI 3.1) and writes lib/exponential_cms/models.ex (the schemas as
+Reads schema/exponential-$CONTRACT.openapi.json (OpenAPI 3.1; CONTRACT=core|extended, default core) and writes lib/exponential_cms/models.ex (the schemas as
 structs, with their decoders), lib/exponential_cms/api.ex (one function per operation) and lib/exponentialcms.ex (the
 Erlang facade, the module `exponentialcms`). Never edit those files: change this generator and run
 scripts/generate.sh, which also runs `mix format` on them.
@@ -10,14 +10,25 @@ A construct of the contract this generator does not know is an error, never a gu
 starts using one, CI fails here and the generator learns it in the same pull request.
 """
 import json
+import os
 import pathlib
 import re
 import sys
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
-SCHEMA = ROOT / "schema" / "exponential-core.openapi.json"
+# CONTRACT=core|extended picks the document, as in scripts/sync-contract.sh (default core)
+CONTRACT = os.environ.get("CONTRACT", "core")
+if CONTRACT not in ("core", "extended"):
+    print(f"FAIL CONTRACT={CONTRACT}: use core or extended", file=sys.stderr)
+    sys.exit(1)
+SCHEMA_FILE = f"exponential-{CONTRACT}.openapi.json"
+SCHEMA = ROOT / "schema" / SCHEMA_FILE
 SOURCE = ROOT / "schema" / "SOURCE.json"
-DOC_KEYS = {"description", "format", "minimum", "maximum", "deprecated", "example", "examples", "title", "default"}
+# Prose and validation keywords: the types do not check them, the API does
+DOC_KEYS = {"description", "format", "minimum", "maximum", "deprecated", "example", "examples", "title", "default",
+            "pattern", "minLength", "maxLength", "minItems", "maxItems", "uniqueItems", "exclusiveMinimum",
+            "exclusiveMaximum", "multipleOf"}
+METHODS = ("get", "post", "put", "patch", "delete")
 MODELS = "ExponentialCMS.Models"
 
 
@@ -87,7 +98,8 @@ class Contract:
 
     def parse(self, schema, hint, open_enums):
         """The type of a schema: ("int"), ("num"), ("bool"), ("str"), ("datetime"), ("ref", name), ("enum", name),
-        ("list", ir), ("map"), ("null", ir)."""
+        ("list", ir), ("map"), ("any") (a JSON value as it is: a oneOf of several shapes, a list of several types),
+        ("null", ir)."""
         if "$ref" in schema:
             check_keys(schema, {"$ref"}, hint)
             return ("ref", self.ref_name(schema["$ref"]))
@@ -95,16 +107,18 @@ class Contract:
             check_keys(schema, {"oneOf"}, hint)
             options = schema["oneOf"]
             rest = [o for o in options if o != {"type": "null"}]
-            if len(options) != 2 or len(rest) != 1:
-                fail(f"{hint}: oneOf is supported as [X, null] only")
-            return ("null", self.parse(rest[0], hint, open_enums))
+            if len(rest) == 1:
+                return ("null", self.parse(rest[0], hint, open_enums))
+            # several shapes: the JSON value as it is
+            return ("null", ("any",)) if len(rest) < len(options) else ("any",)
         kind = schema.get("type")
         nullable = False
         if isinstance(kind, list):
             nullable = "null" in kind
             kinds = [k for k in kind if k != "null"]
             if len(kinds) != 1:
-                fail(f"{hint}: a type list is supported as [X] or [X, null] only")
+                # several types: the JSON value as it is
+                return ("null", ("any",)) if nullable else ("any",)
             kind = kinds[0]
         if "enum" in schema:
             check_keys(schema, {"type", "enum"}, hint)
@@ -132,15 +146,16 @@ class Contract:
             ir = ("list", self.parse(schema["items"], hint + "Item", open_enums))
         elif kind == "object":
             check_keys(schema, {"type", "properties", "required", "additionalProperties"}, hint)
-            if "properties" in schema:
-                if schema.get("additionalProperties", False) not in (False,) and "additionalProperties" in schema:
-                    fail(f"{hint}: properties with additionalProperties are not supported")
+            if schema.get("properties"):
+                # additionalProperties false, true or a schema: the struct has the named properties; more keys
+                # (a map of typed values next to them) are not kept
                 self.struct(hint, schema)
                 ir = ("ref", hint)
             else:
+                # no properties: a map, of any values (true, absent, false) or of typed values (a schema)
                 extra = schema.get("additionalProperties", True)
-                if extra is not True:
-                    fail(f"{hint}: only additionalProperties true is supported")
+                if not isinstance(extra, (bool, dict)):
+                    fail(f"{hint}: additionalProperties {extra!r} is not supported")
                 ir = ("map",)
         else:
             fail(f"{hint}: the type {kind!r} is not supported")
@@ -167,7 +182,7 @@ class Contract:
                 fail(f"unknown parameter {ref}")
             component = ref[len(prefix):]
             param = self.parameters[component]
-        check_keys(param, {"name", "in", "required", "schema"}, f"{op_name} parameter")
+        check_keys(param, {"name", "in", "required", "schema", "style", "explode"}, f"{op_name} parameter")
         where = param["in"]
         if where not in ("path", "query", "header"):
             fail(f"{op_name}: parameters in {where} are not supported")
@@ -176,17 +191,35 @@ class Contract:
             ir = ("enum", hint)
         else:
             ir = self.parse(param["schema"], hint, open_enums=False)
-        if ir[0] in ("list", "map", "null", "ref"):
+        if ir[0] == "list":
+            # style form, explode false: the values comma separated
+            if where != "query" or param.get("style", "form") != "form" or param.get("explode", True) is not False:
+                fail(f"{op_name}: the list parameter {param['name']} is supported as style form, explode false only")
+            if ir[1][0] not in ("int", "num", "bool", "str", "enum"):
+                fail(f"{op_name}: the list parameter {param['name']} has items that are not supported")
+        elif ir[0] in ("map", "null", "ref", "any"):
             fail(f"{op_name}: the parameter {param['name']} has a type that is not supported")
         return {"wire": param["name"], "in": where, "required": where == "path" or param.get("required", False),
                 "ir": ir, "description": param.get("description")}
 
     def operation(self, path, method, op):
-        if method != "get":
-            fail(f"{method.upper()} {path}: only GET operations are supported")
-        check_keys(op, {"operationId", "tags", "summary", "parameters", "responses", "security"}, path)
+        if method not in METHODS:
+            fail(f"{method.upper()} {path}: the method is not supported")
+        check_keys(op, {"operationId", "tags", "summary", "parameters", "requestBody", "responses", "security"}, path)
         op_id = op.get("operationId") or fail(f"{path}: no operationId")
         params = [self.parameter(p, pascal(op_id)) for p in op.get("parameters", [])]
+        body = None
+        if "requestBody" in op:
+            request = op["requestBody"]
+            check_keys(request, {"required", "content"}, f"{op_id} request body")
+            if set(request.get("content", {})) != {"application/json"}:
+                fail(f"{op_id}: the request body is supported as application/json only")
+            body_ir = self.parse(request["content"]["application/json"]["schema"], pascal(op_id) + "Request",
+                                 open_enums=True)
+            if body_ir[0] not in ("ref", "map", "any"):
+                fail(f"{op_id}: the request body is supported as an object only")
+            body = {"ir": body_ir, "required": request.get("required", False),
+                    "description": request.get("description")}
         ok = op["responses"].get("200") or fail(f"{op_id}: no 200 answer")
         content = ok.get("content", {}).get("application/json") or fail(f"{op_id}: the 200 answer is not JSON")
         result = self.parse(content["schema"], pascal(op_id) + "Result", open_enums=True)
@@ -200,8 +233,9 @@ class Contract:
                 segments.append(("param", found[0]))
             else:
                 segments.append(("literal", segment))
-        return {"id": op_id, "path": path, "summary": op.get("summary"), "description": op.get("description"),
-                "params": params, "result": result, "segments": segments}
+        return {"id": op_id, "method": method, "path": path, "summary": op.get("summary"),
+                "description": op.get("description"), "params": params, "body": body, "result": result,
+                "segments": segments}
 
 
 
@@ -250,6 +284,8 @@ def spec_term(ir, short=module):
         return ":datetime"
     if kind == "map":
         return ":map"
+    if kind == "any":
+        return ":any"
     if kind == "ref":
         return f"{{:struct, {short(ir[1])}}}"
     if kind == "enum":
@@ -276,6 +312,8 @@ def type_term(ir, short):
         return "DateTime.t()"
     if kind == "map":
         return "map()"
+    if kind == "any":
+        return "term()"
     if kind in ("ref", "enum"):
         return f"{short(ir[1])}.t()"
     if kind == "list":
@@ -422,7 +460,25 @@ def models(contract, source):
 def param_type(ir, short):
     if ir[0] == "enum":
         return f"{short(ir[1])}.t() | String.t()"
+    if ir[0] == "list":
+        return f"[{param_type(ir[1], short)}]"
     return type_term(ir, short)
+
+
+def body_type(ir, short):
+    """The typespec of a request body: its struct, or a map with the names of the API."""
+    if ir[0] == "ref":
+        return f"{short(ir[1])}.t() | map()"
+    return type_term(ir, short)
+
+
+def verb(op):
+    return op["method"].upper()
+
+
+def body_arg(op):
+    """Whether the request body is a positional argument (a required body) of the operation's functions."""
+    return op["body"] is not None and op["body"]["required"]
 
 
 def api(contract, source):
@@ -431,12 +487,19 @@ def api(contract, source):
         refs(op["result"], used)
         for p in op["params"]:
             refs(p["ir"], used)
+        if op["body"]:
+            refs(op["body"]["ir"], used)
     short = short_for(None, used)
     out = [HEADER.format(**source), "", "defmodule ExponentialCMS.API do"]
     doc = f"""The operations of the contract (schema `{source['schemaHash']}`): one function per operation.
 
 Each function takes an `ExponentialCMS.Client`, the required parameters of the operation in the order of the
-path, and a keyword list of the optional ones. It gives `{{:ok, value}}` or `{{:error, %ExponentialCMS.Error{{}}}}`.
+path, the request body when the operation requires one, and a keyword list of the optional ones (`:body` for an
+optional request body). It gives `{{:ok, value}}` or `{{:error, %ExponentialCMS.Error{{}}}}`.
+
+A request body is the struct of its schema (`ExponentialCMS.Models`; fields that are `nil` are not sent) or a map
+with the names of the API (`%{{"newParentNodeId" => 2}}`), sent as `application/json`. A list parameter is sent comma
+separated.
 The `_with_meta` variant gives `{{:ok, %ExponentialCMS.Response{{}}}}`: the value with the headers of the answer
 (ETag, schema hash, cache tags, request id).
 
@@ -449,7 +512,7 @@ The operations:
 
 """
     for op in contract.operations:
-        doc += f"  * `{snake(op['id'])}` - `GET {op['path']}`: {op['summary'] or op['id']}\n"
+        doc += f"  * `{snake(op['id'])}` - `{verb(op)} {op['path']}`: {op['summary'] or op['id']}\n"
     out += heredoc("@moduledoc", text(doc))
     out.append("")
     out += alias_lines(used, None, ["ExponentialCMS.Client", "ExponentialCMS.Error", "ExponentialCMS.Request",
@@ -470,7 +533,7 @@ The operations:
         result = type_term(op["result"], short)
         out.append("")
         out.append(f"  @{fn} %{{")
-        entries = [f"    id: {json.dumps(op['id'])}"]
+        entries = [f"    id: {json.dumps(op['id'])}", f"    method: :{op['method']}"]
         path = []
         for kind, value in op["segments"]:
             if kind == "literal":
@@ -483,21 +546,33 @@ The operations:
         opts = ", ".join(f"{snake(p['wire'])}: {{{json.dumps(p['wire'])}, :{p['in']}, {spec_term(p['ir'], short)}}}"
                          for p in optional)
         entries.append(f"    options: [{opts}]")
+        if op["body"]:
+            entries.append(f"    body: {{{':required' if op['body']['required'] else ':optional'}, "
+                           f"{spec_term(op['body']['ir'], short)}}}")
+        else:
+            entries.append("    body: nil")
         entries.append(f"    result: {spec_term(op['result'], short)}")
         entries.append(f"    accepts_language: {str('lang' in wires).lower()}")
         entries.append(f"    accepts_image_aliases: {str('imageAliases' in wires).lower()}")
         out.append(",\n".join(entries))
         out.append("  }")
         out.append("")
-        body = [text(op["summary"] or op["id"]), "", f"`GET {op['path']}` (`{op['id']}`)."]
+        body = [text(op["summary"] or op["id"]), "", f"`{verb(op)} {op['path']}` (`{op['id']}`)."]
         if op["description"]:
             body += ["", text(op["description"])]
-        if required:
+        request = op["body"]
+        if required or body_arg(op):
             body += ["", "## Parameters", ""]
             for p in required:
                 body.append(f"  * `{snake(p['wire'])}` (`{p['wire']}`, {p['in']}) - {text(p['description'])}".rstrip(" -"))
-        if optional:
+            if body_arg(op):
+                kind = f"`{module(request['ir'][1])}` or a map" if request["ir"][0] == "ref" else "a map"
+                body.append(f"  * `body` - the request body (JSON): {kind}")
+        if optional or (request and not request["required"]):
             body += ["", "## Options", ""]
+            if request and not request["required"]:
+                kind = f"`{module(request['ir'][1])}` or a map" if request["ir"][0] == "ref" else "a map"
+                body.append(f"  * `:body` - the request body (JSON), when there is one: {kind}")
             for p in optional:
                 line = f"  * `:{snake(p['wire'])}` (`{p['wire']}`, {p['in']}) - {text(p['description'])}".rstrip(" -")
                 if p["ir"][0] == "enum":
@@ -509,8 +584,12 @@ The operations:
             body += ["", "With `:if_none_match` an answer that did not change is "
                          "`{:error, %ExponentialCMS.Error{reason: :not_modified}}`."]
         out += heredoc("@doc", "\n".join(body))
-        params = "".join(f", {snake(p['wire'])}" for p in required)
+        args_list = "".join(f", {snake(p['wire'])}" for p in required)
+        params = args_list + (", body" if body_arg(op) else "")
         types = "".join(f", {param_type(p['ir'], short)}" for p in required)
+        if body_arg(op):
+            types += f", {body_type(request['ir'], short)}"
+        arity = len(required) + (1 if body_arg(op) else 0)
         out.append(f"  @spec {fn}(Client.t(){types}, keyword()) :: {{:ok, {result}}} | {{:error, Error.t()}}")
         out.append(f"  def {fn}(%Client{{}} = client{params}, opts \\\\ []) do")
         out.append(f"    with {{:ok, response}} <- {fn}_with_meta(client{params}, opts) do")
@@ -518,10 +597,13 @@ The operations:
         out.append("    end")
         out.append("  end")
         out.append("")
-        out.append(f'  @doc "Like `{fn}/{len(required) + 2}`, with the headers of the answer."')
+        out.append(f'  @doc "Like `{fn}/{arity + 2}`, with the headers of the answer."')
         out.append(f"  @spec {fn}_with_meta(Client.t(){types}, keyword()) :: {{:ok, Response.t()}} | {{:error, Error.t()}}")
         out.append(f"  def {fn}_with_meta(%Client{{}} = client{params}, opts \\\\ []) do")
-        out.append(f"    Request.run(client, @{fn}, [{params[2:]}], opts)")
+        if body_arg(op):
+            out.append(f"    Request.run(client, @{fn}, [{args_list[2:]}], [{{:body, body}} | opts])")
+        else:
+            out.append(f"    Request.run(client, @{fn}, [{args_list[2:]}], opts)")
         out.append("  end")
     out.append("end")
     return "\n".join(out).rstrip() + "\n"
@@ -565,10 +647,11 @@ An error is `{error, Map}`: the fields of `ExponentialCMS.Error` (`reason`, `sta
     for op in contract.operations:
         fn = snake(op["id"])
         required = [p for p in op["params"] if p["required"]]
-        n = len(required)
-        params = "".join(f", {snake(p['wire'])}" for p in required)
+        names = [snake(p["wire"]) for p in required] + (["body"] if body_arg(op) else [])
+        n = len(names)
+        params = "".join(f", {name}" for name in names)
         args = "[client" + params + "]"
-        term = "".join(", term()" for _ in required)
+        term = "".join(", term()" for _ in names)
         for suffix, shape, kind in (("", "{:ok, term()} | {:error, map()}", "call_value"),
                                     ("_with_meta", "{:ok, term(), map()} | {:error, map()}", "call_with_meta")):
             name = fn + suffix
@@ -589,7 +672,7 @@ An error is `{error, Map}`: the fields of `ExponentialCMS.Error` (`reason`, `sta
     return "\n".join(out).rstrip() + "\n"
 
 
-HEADER = ("# Generated by scripts/generate.py from schema/exponential-core.openapi.json (schema {schemaHash}).\n"
+HEADER = ("# Generated by scripts/generate.py from schema/" + SCHEMA_FILE + " (schema {schemaHash}).\n"
           "# Do not edit: change the generator and run scripts/generate.sh.")
 
 
