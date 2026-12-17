@@ -118,8 +118,8 @@ defmodule ExponentialCMS.API do
   alias ExponentialCMS.Models.MediaMetadata
   alias ExponentialCMS.Models.MediaUpload
   alias ExponentialCMS.Models.MediaUploadCommitRequest
-  alias ExponentialCMS.Models.MediaUploadSignRequest
   alias ExponentialCMS.Models.MediaUploadSigned
+  alias ExponentialCMS.Models.MediaUploadSignRequest
   alias ExponentialCMS.Models.Order
   alias ExponentialCMS.Models.Sort
   alias ExponentialCMS.Models.Version
