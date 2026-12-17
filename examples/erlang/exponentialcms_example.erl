@@ -4,7 +4,7 @@
 %%
 %%   {plugins, [rebar_mix]}.
 %%   {provider_hooks, [{post, [{compile, {mix, consolidate_protocols}}]}]}.
-%%   {deps, [{exponentialcms_client, "0.0.1"}]}.
+%%   {deps, [{exponentialcms_client, "0.0.2"}]}.
 %%
 %% and exponentialcms_client in the applications of your .app.src. Then:
 %%

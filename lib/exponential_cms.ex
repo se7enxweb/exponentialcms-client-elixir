@@ -61,6 +61,22 @@ defmodule ExponentialCMS do
   defdelegate schema_hash(), to: ExponentialCMS.API
 
   @doc """
+  The content at a URL alias (`/about-us`; `/` is the root of the siteaccess), with the options of
+  `ExponentialCMS.API.resolve_path/2`.
+
+  The alias is sent as `urlAlias` and as `path`: a current kernel takes `urlAlias` when both are there, and an older
+  one, which asks for `path`, still answers.
+
+      {:ok, content} = ExponentialCMS.resolve(client, "/about-us")
+  """
+  @spec resolve(ExponentialCMS.Client.t(), String.t(), keyword()) ::
+          {:ok, ExponentialCMS.Models.Content.t()} | {:error, ExponentialCMS.Error.t()}
+  def resolve(client, url_alias, opts \\ []) when is_binary(url_alias) do
+    opts = Keyword.merge(opts, url_alias: url_alias, path: url_alias)
+    ExponentialCMS.API.resolve_path(client, opts)
+  end
+
+  @doc """
   Reads a field of a content as a type of the contract.
 
   The fields of a content are the JSON values of its attributes, keyed by the attribute identifier. `type` is a

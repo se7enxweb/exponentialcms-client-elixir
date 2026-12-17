@@ -48,9 +48,12 @@ defmodule ExponentialCMS.Erlang do
   defp pair({key, value}), do: {key, value}
   defp pair(key) when is_atom(key), do: {key, true}
 
-  # Erlang text: a charlist or an iolist becomes a binary; everything else stays as it is.
+  # Erlang text: a charlist or an iolist becomes a binary; everything else stays as it is. A list of binaries only
+  # stays a list: the values of a list parameter.
   defp text(value) when is_list(value) do
-    if (value != [] and List.ascii_printable?(value)) or iolist?(value) do
+    only_binaries = Enum.all?(value, &is_binary/1)
+
+    if (value != [] and List.ascii_printable?(value)) or (iolist?(value) and not only_binaries) do
       IO.chardata_to_string(value)
     else
       value
