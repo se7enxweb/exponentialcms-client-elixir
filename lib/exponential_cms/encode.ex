@@ -36,7 +36,9 @@ defmodule ExponentialCMS.Encode do
     do: module.to_wire(value)
 
   def value({:list, type}, value) when is_list(value), do: Enum.map(value, &value(type, &1))
+
   def value(_type, %_{} = value),
     do: raise(ArgumentError, "#{inspect(value)} is not a value of the body")
+
   def value(_type, value), do: value
 end
