@@ -16,12 +16,21 @@ the contract generates. The Contract workflow takes the kernel's current contrac
 
 ## Install
 
+The package is not on Hex yet. Until it is, take it from this repository by the tag of a
+[release](https://github.com/se7enxweb/exponentialcms-client-elixir/releases):
+
 ```elixir
 def deps do
   [
-    {:exponentialcms_client, "~> 0.0.2"}
+    {:exponentialcms_client, github: "se7enxweb/exponentialcms-client-elixir", tag: "v0.0.2"}
   ]
 end
+```
+
+Once it is on [Hex](https://hex.pm/packages/exponentialcms_client):
+
+```elixir
+{:exponentialcms_client, "~> 0.0.2"}
 ```
 
 Elixir 1.15 or later on Erlang/OTP 26 or later. CI tests Elixir 1.15 to 1.20 on OTP 26 to 28.
@@ -133,7 +142,7 @@ Every answer carries the server's schema hash; `ExponentialCMS.Meta.schema_match
 `ExponentialCMS.schema_hash/0`, the hash this client was generated from, to know when the client should be
 regenerated.
 
-The documentation is on [HexDocs](https://hexdocs.pm/exponentialcms_client).
+The documentation is built with `mix docs` (ExDoc); it goes to [HexDocs](https://hexdocs.pm/exponentialcms_client) with the first Hex release.
 
 ## Erlang
 
